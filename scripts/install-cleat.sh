@@ -62,10 +62,13 @@ fi
 ( cd "$SRC" && CGO_ENABLED=1 go build -o "$BIN/cleat-worker" ./cmd/cleat-worker )
 
 # The wasmtime release the worker actually links, read from its own symbol table: a few of
-# the library's exported symbols carry the release in their names (..._48_0_10), and they
-# survive -s -w. `go tool nm` rather than nm, which a runner may not have. Empty means the
-# symbols were not found, and that is recorded as such rather than guessed.
-WASMTIME="$(go tool nm "$BIN/cleat-worker" 2>/dev/null \
+# the library's exported symbols carry the release in their names (..._48_0_10). `go tool nm`
+# rather than nm, which a runner may not have. This worker is built WITHOUT -s, so the symbol
+# table is there (measured on macOS arm64 and linux/arm64); a binary stripped with -s has no
+# symbol table on ELF and go tool nm fails with "no symbol section", which is "unreadable"
+# below and not a guess. The `|| true` matters under set -euo pipefail: without it a failing
+# go tool nm ends the install silently, before bin/.cleat-build is written (cleat-ports#280).
+WASMTIME="$({ go tool nm "$BIN/cleat-worker" 2>/dev/null || true; } \
   | sed -nE 's/.*[[:space:]]_?wasmtime_[a-z0-9_]*_([0-9]+)_([0-9]+)_([0-9]+)$/\1.\2.\3/p' | sort -u | paste -sd, -)"
 WASMTIME="${WASMTIME:-unreadable}"
 echo "wasmtime linked into cleat-worker: $WASMTIME"
