@@ -21,7 +21,9 @@ import pytest
 # same segment, so a 2 s sleep decoded the argument once and replayed nothing
 # (cleat-ports#276: generation 1). test_replay.py and test_versions.py name the same
 # constant for the same reason.
-SLEEP_MS = 12_000
+from hold_window import PAST_THE_HOLD_WINDOW_MS
+
+SLEEP_MS = PAST_THE_HOLD_WINDOW_MS
 
 
 def _run(cleat, workflow, outer, n, sleep_ms=0, expect_suspension=False):
@@ -42,7 +44,7 @@ def _run(cleat, workflow, outer, n, sleep_ms=0, expect_suspension=False):
             f"the run completed in one segment (generation {final.get('generation')}), so "
             f"it never suspended and the argument was decoded once: nothing was replayed. "
             f"A worker holds a run through a wait shorter than its residency window "
-            f"(10 s at the defaults): raise SLEEP_MS above it."
+            f"(10 s at the defaults) with margin to spare (tests/hold_window.py): raise PAST_THE_HOLD_WINDOW_MS."
         )
     raw = final["result"]
     body = json.loads(raw) if isinstance(raw, str) else raw

@@ -36,7 +36,9 @@ import uuid
 # same segment. At 6 s these tests read a HELD run's state, which is a different path
 # from a suspended run's (cleat-ports#276: generation 1 in both). test_replay.py and
 # test_versions.py name the same constant for the same reason.
-SLEEP_MS = 12_000
+from hold_window import PAST_THE_HOLD_WINDOW_MS
+
+SLEEP_MS = PAST_THE_HOLD_WINDOW_MS
 
 
 def _assert_suspended(final):
@@ -44,8 +46,10 @@ def _assert_suspended(final):
     assert final.get("generation", 1) > 1, (
         f"the run completed in one segment (generation {final.get('generation')}), so a "
         f"worker held it through the sleep and the query above read a held run's state, "
-        f"not a suspended one's. A worker holds a run through a wait shorter than its "
-        f"residency window (10 s at the defaults): raise SLEEP_MS above it."
+        f"not a suspended one's. A worker holds a run whose wait is due within its "
+        f"residency window (10 s at the defaults) when it decides, and that is the sleep "
+        f"less the time since the guest asked for it: see tests/hold_window.py, and raise "
+        f"PAST_THE_HOLD_WINDOW_MS."
     )
 
 

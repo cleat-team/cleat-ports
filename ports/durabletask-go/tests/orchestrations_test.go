@@ -102,8 +102,16 @@ func Test_EmptyOrchestration(t *testing.T) {
 }
 
 // pastTheHoldWindowMs is a sleep the worker SUSPENDS through rather than holds. The same
-// constant, for the same reason, is PAST_THE_HOLD_WINDOW_MS in the dbos port's tests.
-const pastTheHoldWindowMs = 12_000
+// constant, for the same reason, is PAST_THE_HOLD_WINDOW_MS in the dbos port's tests
+// (ports/dbos-transact-py/tests/hold_window.py), whose docstring has the measurements.
+//
+// 20 s and not 12 s, because the worker compares the time REMAINING when it decides to
+// hold, which is the sleep less what elapsed since the guest asked for it. Measured
+// 2026-11-29 on MySQL, one machine, a fresh worker per run: with 16 busy loops this test
+// failed ("completed in one segment (generation 1)") in every run at 12 s, and at 20 s
+// under the same load it passed in every run. A first run on a cold worker loses about
+// 1.8 s of the 2 s margin that 12 s leaves over the 10 s window, with no load at all.
+const pastTheHoldWindowMs = 20_000
 
 // Test_SingleTimer: an orchestration whose only step is a durable timer
 // completes after the timer fires.

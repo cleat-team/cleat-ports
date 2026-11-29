@@ -39,7 +39,7 @@ SLEEP_MS = 3000
 # memory and answered in the same segment). The two tests below that claim a suspension
 # use it; the first test does not and keeps SLEEP_MS. cleat-ports#276: at 3 s both ran at
 # generation 1, so the body never replayed. test_replay.py names the same constant.
-PAST_THE_HOLD_WINDOW_MS = 12_000
+from hold_window import PAST_THE_HOLD_WINDOW_MS  # one number for every test that claims a suspension
 
 
 def _assert_suspended(final, why):
