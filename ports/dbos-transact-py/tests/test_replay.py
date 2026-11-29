@@ -42,7 +42,7 @@ import pytest
 # `window` refusal). With `--resident-max-runs 0` any sleep should suspend, but that
 # configuration was NOT run for this test.
 # test_versions.py names the same constant for the same reason.
-PAST_THE_HOLD_WINDOW_MS = 12_000
+from hold_window import PAST_THE_HOLD_WINDOW_MS  # one number for every test that claims a suspension
 
 
 def _body(final):

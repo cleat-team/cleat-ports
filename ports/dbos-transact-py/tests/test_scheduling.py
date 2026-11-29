@@ -36,7 +36,7 @@ CRON_FIRE_TIMEOUT = 100.0
 
 #: A sleep the worker SUSPENDS through rather than holds (cleat#4351; see the generation
 #: assertion in test_a_delayed_invocation_reaches_the_service, cleat-ports#276).
-PAST_THE_HOLD_WINDOW_MS = 12_000
+from hold_window import PAST_THE_HOLD_WINDOW_MS  # one number for every test that claims a suspension
 
 
 @pytest.fixture

@@ -32,7 +32,7 @@ def _body(final):
 # replay, so its sleep has to outlast that window; the `generation > 1` assertion
 # below is what says so out loud if it ever stops doing that. Also passes with
 # `--resident-max-runs 0`, where any sleep suspends.
-PAST_THE_HOLD_WINDOW_MS = 12_000
+from hold_window import PAST_THE_HOLD_WINDOW_MS  # one number for every test that claims a suspension
 
 
 def test_the_reported_versions_survive_a_suspension(cleat, min_version_workflow):

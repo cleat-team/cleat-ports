@@ -30,7 +30,7 @@ import pytest
 # --resident-window-floor (10 s, a starting point) and answers it in the same segment,
 # so the 3 s sleep this module used replayed nothing (cleat-ports#276: generation 1).
 # test_replay.py and test_versions.py name the same constant for the same reason.
-PAST_THE_HOLD_WINDOW_MS = 12_000
+from hold_window import PAST_THE_HOLD_WINDOW_MS  # one number for every test that claims a suspension
 
 
 def _body(final):
