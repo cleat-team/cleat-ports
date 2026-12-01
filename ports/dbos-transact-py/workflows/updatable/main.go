@@ -42,16 +42,16 @@ func HandleUpdatable(h cleat.HostCalls, key string, timeoutMs int) (string, erro
 	applied := 0
 
 	h.RegisterUpdateHandler("bump",
-		func(payloadJSON string) (string, error) {
+		func(payloadJSON string) (cleat.JSONResult, error) {
 			var req struct {
 				By int `json:"by"`
 			}
 			if err := json.Unmarshal([]byte(payloadJSON), &req); err != nil {
-				return "", fmt.Errorf("bump: bad payload %q: %w", payloadJSON, err)
+				return cleat.JSONResult{}, fmt.Errorf("bump: bad payload %q: %w", payloadJSON, err)
 			}
 			applied += req.By
 			// Returned to the HTTP caller, not to the workflow.
-			return fmt.Sprintf(`{"total":%d}`, applied), nil
+			return cleat.RawJSON(fmt.Sprintf(`{"total":%d}`, applied))
 		},
 		func(payloadJSON string) error {
 			var req struct {

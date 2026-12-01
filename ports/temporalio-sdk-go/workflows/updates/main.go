@@ -33,33 +33,33 @@ var applied []string
 // `500*time.Millisecond` so that reading it teaches the right thing.
 func HandleUpdates(h cleat.HostCalls, marker string, slices int) (string, error) {
 	h.RegisterUpdateHandler("apply_one",
-		func(payload string) (string, error) {
+		func(payload string) (cleat.JSONResult, error) {
 			applied = append(applied, "apply_one")
-			return fmt.Sprintf(`{"handled":"apply_one","position":%d}`, len(applied)), nil
+			return cleat.RawJSON(fmt.Sprintf(`{"handled":"apply_one","position":%d}`, len(applied)))
 		}, nil)
 
 	h.RegisterUpdateHandler("apply_two",
-		func(payload string) (string, error) {
+		func(payload string) (cleat.JSONResult, error) {
 			applied = append(applied, "apply_two")
-			return fmt.Sprintf(`{"handled":"apply_two","position":%d}`, len(applied)), nil
+			return cleat.RawJSON(fmt.Sprintf(`{"handled":"apply_two","position":%d}`, len(applied)))
 		}, nil)
 
 	// The echo handler exists so one case can assert that the caller's PAYLOAD
 	// reached the handler. A handler that ignored its argument would satisfy
 	// every other assertion here.
 	h.RegisterUpdateHandler("echo",
-		func(payload string) (string, error) {
+		func(payload string) (cleat.JSONResult, error) {
 			applied = append(applied, "echo")
-			return fmt.Sprintf(`{"echoed":%q}`, payload), nil
+			return cleat.RawJSON(fmt.Sprintf(`{"echoed":%q}`, payload))
 		}, nil)
 
 	// guarded's validator refuses a payload carrying "reject":true. The handler
 	// appends, so a refusal that still ran the handler is visible in the
 	// workflow's own result rather than only in the promise.
 	h.RegisterUpdateHandler("guarded",
-		func(payload string) (string, error) {
+		func(payload string) (cleat.JSONResult, error) {
 			applied = append(applied, "guarded")
-			return `{"handled":"guarded"}`, nil
+			return cleat.RawJSON(`{"handled":"guarded"}`)
 		},
 		func(payload string) error {
 			if strings.Contains(payload, `"reject":true`) {
@@ -72,9 +72,9 @@ func HandleUpdates(h cleat.HostCalls, marker string, slices int) (string, error)
 	// caller learns and the RUN survives; a handler error is cleat's nearest
 	// equivalent to an update the workflow refuses at handling time.
 	h.RegisterUpdateHandler("boom",
-		func(payload string) (string, error) {
+		func(payload string) (cleat.JSONResult, error) {
 			applied = append(applied, "boom")
-			return "", errors.New("boom: the handler failed on purpose")
+			return cleat.JSONResult{}, errors.New("boom: the handler failed on purpose")
 		}, nil)
 
 	for i := 0; i < slices; i++ {
