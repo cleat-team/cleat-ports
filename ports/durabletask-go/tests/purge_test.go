@@ -43,10 +43,18 @@ import (
 // sweep drives the operator endpoint. older_than is required here: the
 // configured window is a whole day and every run this suite creates completed
 // seconds ago.
+//
+// It sends the OPERATOR credential (CLEAT_PORTS_OPERATOR_KEY), overriding the
+// tenant key `call` sets by default. POST /api/admin/retention/sweep is a
+// worker-level admin route and clears every tenant's completed runs, so
+// cleat#5297 made it refuse a tenant key with 403 "this route requires an
+// operator credential". scripts/worker.sh mints the operator key through
+// cleatctl during ensure and scripts/run-port.sh exports it.
 func sweep(t *testing.T, olderThan string) response {
 	t.Helper()
 	return call(t, http.MethodPost, "/api/admin/retention/sweep",
-		map[string]any{"older_than": olderThan}, nil)
+		map[string]any{"older_than": olderThan},
+		map[string]string{"Authorization": "Bearer " + operatorKey})
 }
 
 // skippedArms reports which arms the sweep declined to run because their flag

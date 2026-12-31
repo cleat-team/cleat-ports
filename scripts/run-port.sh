@@ -27,6 +27,14 @@ CLEAT_PORTS_API="$("$ROOT/scripts/worker.sh" url)"
 CLEAT_PORTS_API_KEY="$(cat "$CLEAT_PORTS_RESULTS_DIR/api-key.$CLEAT_PORTS_DIALECT")"
 export CLEAT_PORTS_API CLEAT_PORTS_API_KEY
 
+# The operator credential, for the worker-level admin routes a tenant key is
+# refused on (cleat#5297): durabletask-go's purge test drives
+# POST /api/admin/retention/sweep, which sweeps every tenant's completed runs
+# and so takes an operator key, not the tenant key above. worker.sh minted it
+# through cleatctl during ensure.
+CLEAT_PORTS_OPERATOR_KEY="$(cat "$CLEAT_PORTS_RESULTS_DIR/operator-key.$CLEAT_PORTS_DIALECT")"
+export CLEAT_PORTS_OPERATOR_KEY
+
 # The second tenant, when there is one. Exported only if worker.sh actually
 # provisioned it -- it is PostgreSQL-only (auth.CreateTenant refuses the other
 # two dialects), so on MySQL and SQL Server these stay unset and the tests that
