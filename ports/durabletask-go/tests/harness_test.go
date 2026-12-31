@@ -27,10 +27,11 @@ import (
 )
 
 var (
-	apiBase    string
-	apiKey     string
-	fixtureURL string
-	repoRoot   string
+	apiBase     string
+	apiKey      string
+	fixtureURL  string
+	repoRoot    string
+	operatorKey string
 )
 
 // TestMain reads the environment scripts/run-port.sh sets and fails loudly if
@@ -43,6 +44,7 @@ var (
 func TestMain(m *testing.M) {
 	apiBase = strings.TrimRight(os.Getenv("CLEAT_PORTS_API"), "/")
 	apiKey = os.Getenv("CLEAT_PORTS_API_KEY")
+	operatorKey = os.Getenv("CLEAT_PORTS_OPERATOR_KEY")
 	fixtureURL = strings.TrimRight(os.Getenv("CLEAT_PORTS_FIXTURE_URL"), "/")
 
 	// `go test -list` must work without a database. The count it prints is
@@ -55,7 +57,7 @@ func TestMain(m *testing.M) {
 	}
 
 	var missing []string
-	for _, v := range []string{"CLEAT_PORTS_API", "CLEAT_PORTS_API_KEY", "CLEAT_PORTS_DSN"} {
+	for _, v := range []string{"CLEAT_PORTS_API", "CLEAT_PORTS_API_KEY", "CLEAT_PORTS_OPERATOR_KEY", "CLEAT_PORTS_DSN"} {
 		if os.Getenv(v) == "" {
 			missing = append(missing, v)
 		}

@@ -85,6 +85,15 @@ destructive of other completed runs in the same database — safe here only
 because this port declares no `t.Parallel()` and every test settles its own run
 before the next begins, which was checked rather than assumed.
 
+**The sweep takes the operator credential, not the tenant key.** Since
+cleat#5297 `POST /api/admin/retention/sweep` is a worker-level admin route and
+refuses a tenant key with `403 {"error":"this route requires an operator
+credential"}`. `scripts/worker.sh` mints an operator key through
+`cleatctl operator-key create` and `scripts/run-port.sh` exports it as
+`CLEAT_PORTS_OPERATOR_KEY`; `sweep()` in `tests/purge_test.go` sends that
+credential on its `Authorization` header while every other call keeps the
+tenant key.
+
 **Retention has to be switched on for any of this to be reachable.**
 `--completed-workflow-retention-days` defaults to 0, which disables the arm, and
 an `older_than` override deliberately does not enable an arm the configuration

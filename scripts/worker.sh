@@ -58,6 +58,9 @@
 #   start_fixture  healthy AND ours
 #   stop_fixture   `! fixture_healthy` afterwards
 #   mint_key       the key AUTHENTICATES, not merely that the file is non-empty
+#   mint_operator_key  the operator key AUTHENTICATES on the operator-only
+#                  route (GET /api/admin/capabilities -> 200), and is re-minted
+#                  when it does not (cleat#5297)
 #
 # And when a guard cannot be sure, it must fail CLOSED. `owned()` carries the
 # note: "Caught by CI because the guard fails CLOSED -- had it failed open it
@@ -103,6 +106,17 @@ KEYFILE="$CLEAT_PORTS_RESULTS_DIR/api-key.$CLEAT_PORTS_DIALECT"
 TENANT_B_FILE="$CLEAT_PORTS_RESULTS_DIR/tenant-b.$CLEAT_PORTS_DIALECT"
 KEYFILE_B="$CLEAT_PORTS_RESULTS_DIR/api-key-b.$CLEAT_PORTS_DIALECT"
 TENANT_B_NAME="${CLEAT_PORTS_TENANT_B_NAME:-cleat-ports-tenant-b}"
+
+# The operator credential. An operator key is NOT scoped to a tenant and is the
+# only credential the worker-level admin routes accept: since cleat#5297,
+# POST /api/admin/retention/sweep, POST /api/admin/drain and
+# GET /api/admin/capabilities refuse a tenant key with 403 "this route requires
+# an operator credential". It lives in the base database the worker migrates
+# (admin.operator_api_keys, or operator_api_keys on MySQL -- cleatctl knows the
+# dialect) and is minted through `cleatctl operator-key create`, the only writer
+# of that table. Suffixed by dialect like the others: a key minted against one
+# dialect's database is not a key the next dialect's database knows.
+OPKEYFILE="$CLEAT_PORTS_RESULTS_DIR/operator-key.$CLEAT_PORTS_DIALECT"
 
 LOGFILE="$CLEAT_PORTS_RESULTS_DIR/worker.log"
 API_PORT="$CLEAT_PORTS_API_PORT"
@@ -241,6 +255,48 @@ mint_key() {
   if [ "$after" -eq 1 ]; then
     echo "minted an API key that does not authenticate against $API_URL" >&2
     rm -f "$KEYFILE"
+    exit 1
+  fi
+}
+
+# operator_key_state_of tells whether the file holds a LIVE operator
+# credential, by asking the route only an operator may reach (cleat#5297).
+# 200 is the only answer that proves it: a tenant key is refused 403, a revoked,
+# expired or foreign-database key is refused 401, and anything else is "cannot
+# tell" -- which mints again rather than trusting a file that proves nothing.
+operator_key_state_of() {
+  local keyfile="$1"
+  [ -s "$keyfile" ] || return 1
+  local code
+  code="$(curl -s -o /dev/null -w '%{http_code}' -m 5 \
+      -H "Authorization: Bearer $(cat "$keyfile")" \
+      "$API_URL/api/admin/capabilities" 2>/dev/null)" || return 1
+  [ "$code" = "200" ]
+}
+
+# mint_operator_key makes sure $OPKEYFILE holds a live operator credential,
+# minting one through cleatctl when it does not. Called after readiness, like
+# allow_fixture_egress and for the same reason: operator_api_keys is created by
+# the worker's own migrations at startup.
+mint_operator_key() {
+  operator_key_state_of "$OPKEYFILE" && return 0
+  [ -x "$ROOT/bin/cleatctl" ] || {
+    echo "bin/cleatctl missing -- run: make install-cleat" >&2; exit 2; }
+  local out
+  if ! out="$("$ROOT/bin/cleatctl" -db "$CLEAT_PORTS_DSN" -driver "$CLEAT_PORTS_DIALECT" \
+      operator-key create --description "cleat-ports harness (worker-level admin routes)" 2>&1)"; then
+    echo "could not mint an operator key: $out" >&2
+    rm -f "$OPKEYFILE"
+    exit 1
+  fi
+  # cleatctl prints the key ONCE, on a line of its own after the fields. Match
+  # the operator prefix (the same prefix auth.IsOperatorKey routes on) rather
+  # than a line number, so a reworded header cannot write the wrong line here.
+  printf '%s\n' "$out" | awk '$1 ~ /^cleat_op_/ {print $1; exit}' | tr -d '[:space:]' > "$OPKEYFILE"
+  [ -s "$OPKEYFILE" ] || { echo "cleatctl printed no operator key" >&2; rm -f "$OPKEYFILE"; exit 1; }
+  if ! operator_key_state_of "$OPKEYFILE"; then
+    echo "minted an operator key that does not authenticate against $API_URL/api/admin/capabilities" >&2
+    rm -f "$OPKEYFILE"
     exit 1
   fi
 }
@@ -1125,7 +1181,7 @@ JSON
   # nothing written".
   local waited=0 stalled=0 size=0 last_size=-1
   while [ "$waited" -lt 600 ]; do          # 300s absolute ceiling
-    healthy && { mint_key; ensure_second_tenant; allow_fixture_egress; echo "worker ready at $API_URL (pid $(cat "$PIDFILE"))"; return 0; }
+    healthy && { mint_key; mint_operator_key; ensure_second_tenant; allow_fixture_egress; echo "worker ready at $API_URL (pid $(cat "$PIDFILE"))"; return 0; }
     running || { echo "worker exited during startup; log follows:" >&2
                  tail -20 "$LOGFILE" >&2; rm -f "$PIDFILE"; exit 1; }
     size=$(wc -c <"$LOGFILE" 2>/dev/null | tr -d ' ')
@@ -1201,6 +1257,7 @@ MSG
       start_fixture || exit 1
       echo "worker already serving $API_URL${PIDFILE:+ (pid $(cat "$PIDFILE" 2>/dev/null || echo unknown))}"
       mint_key
+      mint_operator_key
       ensure_second_tenant
     elif running; then
       echo "worker process is up but not serving; restarting"
